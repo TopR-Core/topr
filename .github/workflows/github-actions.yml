@@ -50,6 +50,11 @@ jobs:
         run: >
           tox -e ${{ matrix.tox_env }} -v
 
+  # The tests run on the oldest and the newest supported Python, which pip gives different
+  # versions of TopR's dependencies (osmnx 2.2, for example, only reaches the newer one).
+  # Every run downloads OSM data, so each further Python version or operating system adds
+  # load on the public Overpass servers and time to every push; TopR is pure Python, and
+  # the versions in between and Windows or macOS rarely behave differently.
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -64,30 +69,12 @@ jobs:
             python_arch: 'x64'
             tox_env: 'py311'
             os: 'ubuntu-latest'
-          - name: 'py312 (ubuntu)'
-            python: '3.12'
-            toxpython: 'python3.12'
-            python_arch: 'x64'
-            tox_env: 'py312'
-            os: 'ubuntu-latest'
           - name: 'py313 (ubuntu)'
             python: '3.13'
             toxpython: 'python3.13'
             python_arch: 'x64'
             tox_env: 'py313'
             os: 'ubuntu-latest'
-          - name: 'py313 (windows)'
-            python: '3.13'
-            toxpython: 'python3.13'
-            python_arch: 'x64'
-            tox_env: 'py313'
-            os: 'windows-latest'
-          - name: 'py313 (macos)'
-            python: '3.13'
-            toxpython: 'python3.13'
-            python_arch: 'arm64'
-            tox_env: 'py313'
-            os: 'macos-latest'
     steps:
     - uses: actions/checkout@v4
       with:
