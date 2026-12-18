@@ -1,0 +1,39 @@
+graft docs
+graft src
+graft tests
+graft examples
+
+
+include .editorconfig
+include .github/workflows/github-actions.yml
+include .github/workflows/release.yml
+include .pre-commit-config.yaml
+include tox.ini
+
+include AUTHORS.rst
+include CONTRIBUTING.rst
+include LICENSE
+include NOTICE
+include README.rst
+
+include *.txt
+include *.yml
+include *.rst
+include *.cff
+recursive-include examples *.py
+recursive-include tools *.py
+recursive-include tools *.html
+recursive-include tools *.json
+recursive-include paper *.py *.rst *.geojson *.csv
+# what the paper's scripts write when run locally; never part of a release
+prune paper/output
+prune paper/figures
+
+global-exclude *.py[cod] __pycache__/* *.so *.dylib .DS_Store *.backup_*
+
+# The datapool .h5 files are a download cache that read_data.download_data writes
+# into the package directory at runtime, not source. Without this, "graft src"
+# would sweep whatever a developer happened to have downloaded into the sdist,
+# making releases depend on the build machine. The redistributed copies of these
+# datasets are the .parquet files, which are committed.
+global-exclude *.h5

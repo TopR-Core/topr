@@ -1,0 +1,78 @@
+Third-party data shipped with TopR
+=================================
+
+TopR's source code is licensed under the BSD 3-Clause License (see LICENSE).
+The datapool files under ``src/topr_core/datapool/data/`` are third-party open
+data redistributed under their own licences, which are not affected by the
+BSD licence of the surrounding code.
+
+Full provenance for each dataset is recorded in the matching ``*_meta.xlsx``
+file next to the data.
+
+
+postalcodesger.parquet
+----------------------
+German postal code areas with population figures.
+
+  Source:      suche-postleitzahl.org (https://www.suche-postleitzahl.org/downloads)
+  Licence:     Open Database License (ODbL) v1.0
+               https://opendatacommons.org/licenses/odbl/1-0/
+  Attribution: suche-postleitzahl.org
+  Population:  based on Zensus 2011
+
+This dataset is licensed under ODbL, which is share-alike: any redistribution
+of it, modified or not, must remain under ODbL and retain this attribution.
+The geometries have been simplified with a tolerance of 1e-5 degrees (on the
+order of a metre) to keep the file small enough to version; see
+``tools/convert_datapool.py``.
+
+
+federalstatesger.parquet
+------------------------
+German federal states as geographical polygons, with population figures.
+
+  Sources:     Verwaltungsgrenzen Deutschland, Bundesamt fuer Kartographie und
+               Geodaesie (2011-12-28)
+               "Bevoelkerung: Bundeslaender, Stichtag" (code 12411-0010),
+               Statistisches Bundesamt (Destatis) (2019-12-31)
+  Licence:     Datenlizenz Deutschland - Namensnennung - Version 2.0
+               https://www.govdata.de/dl-de/by-2-0
+  Attribution: Bundesamt fuer Kartographie und Geodaesie;
+               Statistisches Bundesamt (Destatis)
+
+
+household_consumptions.parquet, household_sizes.parquet
+-------------------------------------------------------
+Average German household power consumption, and household sizes per federal
+state.
+
+  Sources:     Stromspiegel 2019, co2online gemeinnuetzige Beratungsgesellschaft
+               mbH (https://www.stromspiegel.de/, 2020-08-23)
+               Zensus 2011 - Haushalte nach Haushaltsgroessen, Statistische
+               Aemter des Bundes und der Laender
+               (https://www.regionalstatistik.de/genesis/online, 2020-08-12)
+  Licence:     Datenlizenz Deutschland - Namensnennung - Version 2.0
+               https://www.govdata.de/dl-de/by-2-0
+  Attribution: co2online gemeinnuetzige Beratungsgesellschaft mbH;
+               Statistische Aemter des Bundes und der Laender
+
+
+tests/fixtures/osm_cache/
+-------------------------
+Recorded Overpass API responses for the Hertingshausen test area (Baunatal), so
+that the LV topology test runs offline. Not part of the installed package.
+
+  Source:      OpenStreetMap, via the Overpass API
+  Licence:     Open Database License (ODbL) v1.0
+               https://opendatacommons.org/licenses/odbl/1-0/
+  Attribution: (c) OpenStreetMap contributors
+
+
+Data fetched at runtime
+-----------------------
+Datasets that are not on TopR's critical path are still retrieved on demand and
+are not redistributed here:
+
+  nuts_regions.h5         Eurostat GISCO, CC BY 4.0, (c) European Union
+  OpenStreetMap           ODbL, (c) OpenStreetMap contributors
+  Open Energy Platform    see https://openenergyplatform.org

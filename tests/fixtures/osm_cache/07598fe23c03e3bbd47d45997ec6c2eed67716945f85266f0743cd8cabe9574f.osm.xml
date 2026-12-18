@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="Overpass API 0.7.62.11 87bfad18">
+<note>The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.</note>
+<meta osm_base="2026-10-09T15:20:37Z"/>
+
+  <node id="2894450578" lat="51.2332102" lon="9.4167844"/>
+  <node id="9442682085" lat="51.2332433" lon="9.4167829"/>
+  <node id="9442682086" lat="51.2331971" lon="9.4165646"/>
+  <node id="9442682087" lat="51.2331653" lon="9.4165654"/>
+  <way id="1023989920">
+    <nd ref="9442682086"/>
+    <nd ref="9442682087"/>
+    <nd ref="2894450578"/>
+    <nd ref="9442682085"/>
+    <nd ref="9442682086"/>
+    <tag k="access" v="yes"/>
+    <tag k="fee" v="no"/>
+    <tag k="garden:type" v="public"/>
+    <tag k="leisure" v="garden"/>
+  </way>
+
+</osm>

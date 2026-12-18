@@ -1,0 +1,47 @@
+name: linkcheck
+
+# Link checking is separated from the per-push build on purpose. The docs job in
+# github-actions.yml builds the documentation and gates on errors we control.
+# This workflow visits the external URLs the docs reference, which depends on
+# third-party uptime: a transient 5xx from GitHub, PyPI or shields.io is not a
+# defect in this repository and should not block a commit. Run weekly instead,
+# where a failure genuinely means a link has rotted.
+#
+# Note: GitHub only fires scheduled workflows from the default branch, so this
+# starts running once the file is merged to main. Use "Run workflow" on the
+# Actions tab to trigger it manually before then.
+
+on:
+  schedule:
+    # Mondays, 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  linkcheck:
+    name: linkcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: install dependencies
+        run: |
+          python -mpip install --progress-bar=off tox
+          tox --version
+      - name: linkcheck
+        env:
+          TOXPYTHON: 'python3.12'
+        run: >
+          tox -e linkcheck -v
+      - name: upload linkcheck report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linkcheck-report
+          path: dist/docs/output.*
+          if-no-files-found: ignore

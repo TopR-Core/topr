@@ -1,0 +1,33 @@
+name: release
+# A version tag (git tag v1.0.0 && git push origin v1.0.0) builds the sdist and wheel, checks
+# them, and publishes them as a GitHub release with notes generated from the merged PRs. The
+# version itself comes from that tag (setuptools-scm), so there is no version to bump by hand.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: build
+        run: |
+          python -mpip install --progress-bar=off build twine
+          python -m build --sdist --wheel
+          twine check --strict dist/*
+      # setuptools-scm took the version from the tag; a mismatch (a tag on a dirty tree, a
+      # malformed tag) would publish a package under the wrong number
+      - name: the package carries the tag's version
+        run: test -f "dist/topr_core-${GITHUB_REF_NAME#v}.tar.gz"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "TopR $GITHUB_REF_NAME" --generate-notes --verify-tag

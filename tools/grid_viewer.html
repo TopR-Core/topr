@@ -1,0 +1,427 @@
+<title>TopR Grid Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a survey-sheet header over a working map, with an inspector column on the right */
+:root {
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --ink: #18211f;
+  --muted: #5b6763;
+  --rule: #d5dcd9;
+  --map: #fbfcfb;
+  --building: #dfe4e1;
+  --building-com: #e8dccb;
+  --service: #a7b1ad;
+  --mv: #7a2e8c;
+  --hv: #2a2a2a;
+  --cd: #3c4a46;
+  --open: #c2410c;
+  --ring: #0f766e;
+  --ok: #2f8f5b;
+  --warn: #c48a12;
+  --bad: #c0392b;
+  --focus: #1d5fa8;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111615; --panel: #182020; --ink: #e3ebe8; --muted: #93a19c; --rule: #2c3836;
+    --map: #0d1211; --building: #232d2b; --building-com: #3a3226; --service: #52605c;
+    --mv: #c77bd9; --hv: #f0f0f0; --cd: #b9c6c2; --open: #f28a52; --ring: #2dd4bf;
+    --ok: #4cc283; --warn: #e6b13e; --bad: #f06a5c; --focus: #6aa8ef;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111615; --panel: #182020; --ink: #e3ebe8; --muted: #93a19c; --rule: #2c3836;
+  --map: #0d1211; --building: #232d2b; --building-com: #3a3226; --service: #52605c;
+  --mv: #c77bd9; --hv: #f0f0f0; --cd: #b9c6c2; --open: #f28a52; --ring: #2dd4bf;
+  --ok: #4cc283; --warn: #e6b13e; --bad: #f06a5c; --focus: #6aa8ef;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px;
+  padding-inline: 16px; padding-block: 16px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px;
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 24px; margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
+.meta { color: var(--muted); font-size: 13px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 10px 0; border-block: 1px solid var(--rule); }
+.stats div { display: flex; flex-direction: column; min-width: 0; }
+.stats dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--font-data); font-size: 15px; font-variant-numeric: tabular-nums; }
+.stats dd small { color: var(--muted); font-size: 12px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; }
+.mapwrap { position: relative; min-height: 420px; background: var(--map); border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas.dragging { cursor: grabbing; }
+.zoom { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button, .chip {
+  font: 500 13px var(--font-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 3px; cursor: pointer;
+}
+.zoom button { width: 32px; height: 32px; }
+button:focus-visible, .chip:focus-within, tr:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.scale { position: absolute; left: 10px; bottom: 10px; font: 12px var(--font-data); color: var(--muted); }
+.scale span { display: block; height: 4px; border: 1px solid var(--muted); border-top: 0; margin-top: 2px; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 3px; padding: 4px 8px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+aside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+section { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 10px 12px; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; margin: 0 0 8px; color: var(--muted); }
+.layers { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; }
+.chip input { margin: 0; }
+.swatch { width: 14px; height: 0; border-top: 3px solid; display: inline-block; }
+.swatch.dot { width: 9px; height: 9px; border: 0; border-radius: 50%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+#detail p { margin: 0 0 6px; color: var(--muted); }
+#detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+#detail dt { color: var(--muted); }
+#detail dd { margin: 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; padding: 0 6px; border-radius: 9px; font: 500 12px var(--font-data); color: var(--panel); }
+.tablewrap { overflow: auto; max-height: 360px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); cursor: pointer; padding: 4px 6px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td { padding: 3px 6px; border-bottom: 1px solid var(--rule); font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num, th.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr.sel { background: color-mix(in srgb, var(--focus) 14%, transparent); }
+.note { font-size: 12px; color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  main { grid-template-columns: 1fr; }
+  .mapwrap { height: 70vh; }
+  aside { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header>
+  <h1 id="title">TopR grid</h1>
+  <div class="meta" id="meta"></div>
+</header>
+<dl class="stats" id="stats"></dl>
+<main>
+  <div class="mapwrap" id="mapwrap">
+    <canvas id="map" aria-label="Map of the generated LV and MV grid"></canvas>
+    <div class="zoom">
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">&minus;</button>
+      <button id="zfit" aria-label="Fit area" title="Fit area">&#x2922;</button>
+    </div>
+    <div class="scale" id="scale"></div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <aside>
+    <section>
+      <h2>Layers</h2>
+      <div class="layers" id="layers"></div>
+      <div class="legend">
+        <span><span class="swatch dot" style="background:var(--ok)"></span>MV/LV station &le; 70 %</span>
+        <span><span class="swatch dot" style="background:var(--warn)"></span>70&ndash;100 %</span>
+        <span><span class="swatch dot" style="background:var(--bad)"></span>&gt; 100 %</span>
+        <span><span class="swatch" style="border-color:var(--mv)"></span>MV cable</span>
+        <span>LV cables coloured by subgrid</span>
+      </div>
+    </section>
+    <section id="detail">
+      <h2>Selection</h2>
+      <p>Click a station on the map or in the table to show its subgrid.</p>
+    </section>
+    <section>
+      <h2>MV/LV stations</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th data-k="name">Station</th><th data-k="source">Source</th>
+            <th data-k="kva" class="num">kVA</th><th data-k="util" class="num">Load</th>
+            <th data-k="buildings" class="num">Bldg</th><th data-k="households" class="num">HH</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note">Load is the coincident peak of the subgrid relative to its installed transformer capacity. TopR plans stations for up to 70 %.</p>
+    </section>
+  </aside>
+</main>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const RUN = /*RUN*/;
+const S = D.summary;
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+$("meta").textContent = RUN.meta;
+$("title").textContent = RUN.title;
+document.title = `${RUN.title} · TopR grid`;
+const stats = [
+  ["MV/LV stations", S.stations, () => `${S.stations} <small>${S.stations_osm} OSM · ${S.stations - S.stations_osm} placed</small>`],
+  ["Transformers", S.trafo_mva, () => `${fmt(S.trafo_mva, 1)} MVA <small>${S.two_unit_stations} with 2 units</small>`],
+  ["Coincident peak", S.coincident_mw, () => `${fmt(S.coincident_mw, 1)} MW`],
+  ["Households", S.households, () => `${fmt(S.households)} <small>in ${fmt(S.building_connections)} buildings</small>`],
+  ["LV cable", S.lv_main_km, () => `${fmt(S.lv_main_km, 0)} km <small>+ ${fmt(S.lv_service_km, 0)} km service</small>`],
+  ["MV cable", S.mv_km, () => `${fmt(S.mv_km, 1)} km${S.mv_rings ? ` <small>${S.mv_rings} open rings</small>` : ""}`],
+  ["MV customers", S.customers, () => `${S.customers} <small>${fmt(S.customers_mw, 1)} MW</small>`],
+  ["HV/MV infeeds", S.hvmv, () => `${S.hvmv}`],
+  ["Stations over 70 %", S.over_planning, () => `${S.over_planning} <small>${S.over_rating} over 100 %</small>`],
+];
+$("stats").innerHTML = stats.filter(([, v]) => v != null).map(([k, , v]) => `<div><dt>${k}</dt><dd>${v()}</dd></div>`).join("");
+
+// ---------- colours from the theme
+let C = {};
+function readColours() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ["map", "building", "building-com", "service", "mv", "hv", "cd", "open", "ring", "ok", "warn", "bad", "focus", "ink", "muted", "panel"]) C[k] = cs.getPropertyValue("--" + k).trim();
+  const dark = cs.colorScheme && cs.colorScheme.includes("dark");
+  C.sub = dark
+    ? ["#5fa8e8", "#e5894f", "#5cc48c", "#d873b5", "#c9b23f", "#58c4c4", "#9c8cf0", "#e86a6a", "#9bc455", "#d29a6a"]
+    : ["#1f6fb5", "#c4571d", "#23864f", "#a8357f", "#8a7410", "#11807f", "#5b48c4", "#b8312f", "#5d8a1c", "#8f5a2d"];
+}
+readColours();
+
+// ---------- geometry as Path2D in world decimetres
+function pathOf(lines) { const p = new Path2D(); for (const part of lines) { for (let i = 0; i < part.length; i += 2) i ? p.lineTo(part[i], part[i + 1]) : p.moveTo(part[i], part[i + 1]); } return p; }
+function polyPath(polys) { const p = new Path2D(); for (const r of polys) { for (let i = 0; i < r.length; i += 2) i ? p.lineTo(r[i], r[i + 1]) : p.moveTo(r[i], r[i + 1]); p.closePath(); } return p; }
+const P = {
+  area: polyPath(D.area),
+  res: polyPath([...(D.buildings.residential || []), ...(D.buildings.other || [])]),
+  com: polyPath(D.buildings.commercial || []),
+  service: pathOf(D.lv_service.geom.flat()),
+  links: pathOf(D.lv_station_links.flat()),
+  rings: pathOf((D.lv_rings || []).flat()),
+  busbars: pathOf((D.lv_busbars || []).flat()),
+  mv: pathOf(D.mv.geom.flat()),
+};
+// LV main cables grouped per subgrid, parallel cables kept apart
+const segMain = new Map(), segPar = new Map(), segService = new Map();
+D.lv_main.geom.forEach((g, i) => {
+  const m = D.lv_main.par[i] ? segPar : segMain, s = D.lv_main.seg[i] ?? -1;
+  if (!m.has(s)) m.set(s, []); m.get(s).push(...g);
+});
+D.lv_service.geom.forEach((g, i) => { const s = D.lv_service.seg[i] ?? -1; if (!segService.has(s)) segService.set(s, []); segService.get(s).push(...g); });
+const segPath = new Map(), parPath = new Map(), svcPath = new Map();
+for (const [s, g] of segMain) segPath.set(s, pathOf(g));
+for (const [s, g] of segPar) parPath.set(s, pathOf(g));
+for (const [s, g] of segService) svcPath.set(s, pathOf(g));
+
+// subgrid colours: greedy colouring over each station's nearest neighbours, so adjacent subgrids differ
+const segColour = new Map();
+{
+  const st = D.stations;
+  const nb = st.map((a, i) => st.map((b, j) => [j, (a.xy[0] - b.xy[0]) ** 2 + (a.xy[1] - b.xy[1]) ** 2]).filter(([j]) => j !== i).sort((x, y) => x[1] - y[1]).slice(0, 8).map(([j]) => j));
+  st.forEach((s, i) => {
+    const used = new Set(nb[i].map((j) => segColour.get(st[j].seg)).filter((c) => c != null));
+    let c = 0; while (used.has(c) && c < 9) c++;
+    segColour.set(s.seg, c);
+  });
+}
+
+// ---------- view
+const cv = $("map"), ctx = cv.getContext("2d"), wrap = $("mapwrap");
+let W = 0, H = 0, dpr = 1, view = { cx: 0, cy: 0, s: 1 }, selected = null;
+const layerState = { buildings: true, service: true, lv: true, parallel: true, rings: true, busbars: true, mv: true, cds: false, open: true, stations: true, customers: true };
+const layerDefs = [
+  ["buildings", "Buildings", "var(--building-com)"], ["lv", "LV cables", "var(--focus)"], ["parallel", "Parallel cables", "var(--focus)"],
+  ["rings", "Ring closures", "var(--ring)"], ["busbars", "Busbars", "var(--ink)"],
+  ["service", "Service lines", "var(--service)"], ["mv", "MV cables", "var(--mv)"], ["stations", "Stations", "var(--ok)"],
+  ["customers", "MV customers", "var(--mv)"],
+  ["open", "Open points", "var(--open)"], ["cds", "Cable distributors", "var(--cd)"],
+];
+$("layers").innerHTML = layerDefs.map(([k, label, col]) => `<label class="chip"><input type="checkbox" id="ly-${k}" ${layerState[k] ? "checked" : ""}><span class="swatch" style="border-color:${col}"></span>${label}</label>`).join("");
+layerDefs.forEach(([k]) => $("ly-" + k).addEventListener("change", (e) => { layerState[k] = e.target.checked; draw(); }));
+
+function fit() {
+  const [x0, y0, x1, y1] = D.extent;
+  view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2;
+  view.s = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.95;
+}
+function resize() {
+  const r = wrap.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  if (!view.init) { fit(); view.init = true; }
+  draw();
+}
+const toScreen = (x, y) => [(x - view.cx) * view.s + W / 2, H / 2 - (y - view.cy) * view.s];
+const toWorld = (sx, sy) => [(sx - W / 2) / view.s + view.cx, view.cy - (sy - H / 2) / view.s];
+
+function utilColour(u) { return u == null ? C.muted : u > 1 ? C.bad : u > 0.7 ? C.warn : C.ok; }
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = C.map; ctx.fillRect(0, 0, cv.width, cv.height);
+  const s = view.s * dpr;
+  ctx.setTransform(s, 0, 0, -s, (W / 2 - view.cx * view.s) * dpr, (H / 2 + view.cy * view.s) * dpr);
+  const px = 1 / view.s; // one CSS pixel in world units
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  if (layerState.buildings) { ctx.fillStyle = C.building; ctx.fill(P.res); ctx.fillStyle = C["building-com"]; ctx.fill(P.com); }
+  ctx.setLineDash([6 * px, 4 * px]); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2 * px; ctx.stroke(P.area); ctx.setLineDash([]);
+  const dim = selected != null;
+  if (layerState.service) {
+    ctx.lineWidth = 0.8 * px;
+    for (const [seg, p] of svcPath) { ctx.globalAlpha = dim && seg !== selected ? 0.25 : 1; ctx.strokeStyle = C.service; ctx.stroke(p); }
+    ctx.globalAlpha = 1;
+  }
+  const lvWidth = Math.max(1.4, Math.min(3, view.s * 15)) * px;
+  if (layerState.lv) {
+    for (const [seg, p] of segPath) {
+      ctx.globalAlpha = dim && seg !== selected ? 0.18 : 1;
+      ctx.strokeStyle = seg < 0 ? C.muted : C.sub[segColour.get(seg) ?? 0];
+      ctx.lineWidth = seg === selected ? lvWidth * 1.8 : lvWidth; ctx.stroke(p);
+    }
+  }
+  if (layerState.parallel) {
+    ctx.setLineDash([4 * px, 3 * px]);
+    for (const [seg, p] of parPath) {
+      ctx.globalAlpha = dim && seg !== selected ? 0.18 : 0.9;
+      ctx.strokeStyle = seg < 0 ? C.muted : C.sub[segColour.get(seg) ?? 0]; ctx.lineWidth = lvWidth * 0.8; ctx.stroke(p);
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
+  if (layerState.rings) { ctx.globalAlpha = dim ? 0.5 : 0.9; ctx.strokeStyle = C.ring; ctx.lineWidth = lvWidth * 2.2; ctx.stroke(P.rings); ctx.globalAlpha = 1; }
+  if (layerState.lv) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1 * px; ctx.stroke(P.links); }
+  // busbars are a few decimetres long: only drawn once zoomed in far enough to tell them apart
+  if (layerState.busbars && view.s > 2) { ctx.lineCap = "butt"; ctx.strokeStyle = C.ink; ctx.lineWidth = lvWidth * 1.8; ctx.stroke(P.busbars); ctx.lineCap = "round"; }
+  if (layerState.mv) { ctx.globalAlpha = dim ? 0.5 : 0.95; ctx.strokeStyle = C.mv; ctx.lineWidth = Math.max(2.2, Math.min(4, view.s * 25)) * px; ctx.stroke(P.mv); ctx.globalAlpha = 1; }
+  // point symbols in screen space
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (layerState.cds && view.s > 0.08) { ctx.fillStyle = C.cd; for (const xy of D.cds || []) { const [x, y] = toScreen(xy[0], xy[1]); ctx.fillRect(x - 2, y - 2, 4, 4); } }
+  if (layerState.open && view.s > 0.04) { ctx.strokeStyle = C.open; ctx.lineWidth = 1.5; for (const xy of D.no_points || []) { const [x, y] = toScreen(xy[0], xy[1]); ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.stroke(); } }
+  // the open point of every MV ring, in the station where the ring is operated open
+  if (layerState.open && layerState.mv) { ctx.strokeStyle = C.mv; ctx.lineWidth = 2; for (const xy of D.mv_open_points || []) { const [x, y] = toScreen(xy[0], xy[1]); ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke(); } }
+  if (layerState.stations) {
+    for (const st of D.stations) {
+      const [x, y] = toScreen(st.xy[0], st.xy[1]);
+      const r = 3 + Math.sqrt((st.kva || 250) / 250) * 2.6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = utilColour(st.util); ctx.fill();
+      ctx.lineWidth = st.seg === selected ? 3 : 1.2; ctx.strokeStyle = st.seg === selected ? C.focus : C.panel; ctx.stroke();
+      if (st.source === "osm") { ctx.fillStyle = C.panel; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill(); }
+    }
+  }
+  // customer stations: a square on the building, sized by its load
+  if (layerState.customers) {
+    for (const c of D.customers || []) {
+      const [x, y] = toScreen(c.xy[0], c.xy[1]);
+      const r = 3 + Math.sqrt((c.kw || 200) / 250) * 2.2;
+      ctx.fillStyle = C.mv; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+      ctx.lineWidth = 1.2; ctx.strokeStyle = C.panel; ctx.strokeRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+  for (const h of D.hvmv) {
+    const [x, y] = toScreen(h.xy[0], h.xy[1]);
+    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.closePath();
+    ctx.fillStyle = C.hv; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.mv; ctx.stroke();
+  }
+  // scale bar
+  const target = 100 / view.s / 10; // metres for 100 px
+  const nice = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((m) => m >= target * 0.6) || 5000;
+  $("scale").innerHTML = `${nice >= 1000 ? nice / 1000 + " km" : nice + " m"}<span style="width:${nice * 10 * view.s}px"></span>`;
+}
+
+// ---------- interaction
+const pointers = new Map(); let dragged = false, last = null, pinch = null;
+cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.offsetX, e.offsetY]); dragged = false; last = [e.offsetX, e.offsetY]; cv.classList.add("dragging"); });
+cv.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) { hover(e.offsetX, e.offsetY); return; }
+  pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch); pinch = d; dragged = true; return;
+  }
+  const dx = e.offsetX - last[0], dy = e.offsetY - last[1];
+  if (Math.abs(dx) + Math.abs(dy) > 2) dragged = true;
+  view.cx -= dx / view.s; view.cy += dy / view.s; last = [e.offsetX, e.offsetY]; draw();
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId); pinch = null; cv.classList.remove("dragging");
+  if (!dragged && e.type === "pointerup") pick(e.offsetX, e.offsetY);
+}
+cv.addEventListener("pointerup", endPointer); cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("pointerleave", () => { $("tip").hidden = true; });
+function zoomAt(sx, sy, f) {
+  const [wx, wy] = toWorld(sx, sy); view.s = Math.min(8, Math.max(0.005, view.s * f));
+  const [nx, ny] = toWorld(sx, sy); view.cx += wx - nx; view.cy += wy - ny; draw();
+}
+cv.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+$("zin").onclick = () => zoomAt(W / 2, H / 2, 1.5);
+$("zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5);
+$("zfit").onclick = () => { fit(); draw(); };
+
+function nearest(sx, sy) {
+  let best = null, bd = 14;
+  for (const h of D.hvmv) { const [x, y] = toScreen(h.xy[0], h.xy[1]); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = { hv: h }; } }
+  if (layerState.stations) for (const st of D.stations) { const [x, y] = toScreen(st.xy[0], st.xy[1]); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = { st }; } }
+  if (layerState.customers) for (const c of D.customers || []) { const [x, y] = toScreen(c.xy[0], c.xy[1]); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = { cu: c }; } }
+  return best;
+}
+function hover(sx, sy) {
+  const n = nearest(sx, sy), tip = $("tip");
+  if (!n) { tip.hidden = true; return; }
+  tip.textContent = n.hv ? `HV/MV ${n.hv.name} · feeds ${n.hv.feeds} stations`
+    : n.cu ? `${n.cu.label || n.cu.name} · MV customer station · ${n.cu.building || "building"} · ${fmt(n.cu.kw)} kW`
+    : `${n.st.name} · ${n.st.trafo || "no transformer"} · ${n.st.util == null ? "–" : Math.round(n.st.util * 100) + " %"}`;
+  tip.hidden = false; tip.style.left = Math.min(sx + 12, W - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(4, sy - 30) + "px";
+}
+function pick(sx, sy) { const n = nearest(sx, sy); if (n && n.st) select(n.st.seg); else if (!n) select(null); }
+
+function select(seg, zoom = false) {
+  selected = seg;
+  const st = D.stations.find((s) => s.seg === seg);
+  const d = $("detail");
+  if (!st) { d.innerHTML = `<h2>Selection</h2><p>Click a station on the map or in the table to show its subgrid.</p>`; }
+  else {
+    d.innerHTML = `<h2>Selection</h2>
+      <p><strong style="color:var(--ink)">${st.name}</strong> · ${st.source === "osm" ? "mapped in OSM" : "placed by TopR"}
+      <span class="pill" style="background:${utilColour(st.util)}">${st.util == null ? "–" : Math.round(st.util * 100) + " %"}</span></p>
+      <dl>
+        <dt>Transformer</dt><dd>${st.trafo || "–"}</dd>
+        <dt>Coincident peak</dt><dd>${fmt(st.sim_kw)} kW</dd>
+        <dt>Installed peak</dt><dd>${fmt(st.installed_kw)} kW</dd>
+        <dt>Buildings</dt><dd>${fmt(st.buildings)}</dd>
+        <dt>Households</dt><dd>${fmt(st.households)}</dd>
+        <dt>Feeders</dt><dd>${fmt(st.feeders)}</dd>
+        <dt>LV cable</dt><dd>${fmt(st.main_km, 2)} km</dd>
+      </dl>`;
+    if (zoom) { view.cx = st.xy[0]; view.cy = st.xy[1]; view.s = Math.max(view.s, 0.12); }
+  }
+  for (const tr of $("rows").children) tr.classList.toggle("sel", Number(tr.dataset.seg) === seg);
+  draw();
+}
+
+// ---------- station table
+let sortKey = "util", sortDir = -1;
+function renderRows() {
+  const rows = [...D.stations].sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    if (x == null) return 1; if (y == null) return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
+  });
+  $("rows").innerHTML = rows.map((s) => `<tr tabindex="0" data-seg="${s.seg}" class="${s.seg === selected ? "sel" : ""}">
+    <td>${s.name.replace("substation_6_", "S ")}</td><td>${s.source === "osm" ? "OSM" : "new"}</td>
+    <td class="num">${fmt(s.kva)}</td>
+    <td class="num"><span class="pill" style="background:${utilColour(s.util)}">${s.util == null ? "–" : Math.round(s.util * 100) + " %"}</span></td>
+    <td class="num">${fmt(s.buildings)}</td><td class="num">${fmt(s.households)}</td></tr>`).join("");
+}
+document.querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
+  const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : (k === "name" || k === "source" ? 1 : -1); sortKey = k; renderRows();
+}));
+$("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) select(Number(tr.dataset.seg), true); });
+$("rows").addEventListener("keydown", (e) => { if (e.key === "Enter") { const tr = e.target.closest("tr"); if (tr) select(Number(tr.dataset.seg), true); } });
+renderRows();
+
+new ResizeObserver(resize).observe(wrap);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColours(); draw(); });
+new MutationObserver(() => { readColours(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>

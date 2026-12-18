@@ -1,0 +1,138 @@
+name: build
+# Branches are tested through their pull request. Triggering on every push as well ran the
+# whole suite twice for a branch with an open PR, doubling the load on Overpass.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test_base:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'check'
+            python: '3.12'
+            toxpython: 'python3.12'
+            tox_env: 'check'
+            os: 'ubuntu-latest'
+          - name: 'typecheck'
+            python: '3.12'
+            toxpython: 'python3.12'
+            tox_env: 'typecheck'
+            os: 'ubuntu-latest'
+          - name: 'docs'
+            python: '3.12'
+            toxpython: 'python3.12'
+            tox_env: 'docs'
+            os: 'ubuntu-latest'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.python_arch }}
+      - name: install dependencies
+        run: |
+          python -mpip install --progress-bar=off tox
+          pip --version
+          tox --version
+          pip list --format=freeze
+      - name: test
+        env:
+          TOXPYTHON: '${{ matrix.toxpython }}'
+        run: >
+          tox -e ${{ matrix.tox_env }} -v
+
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'py311 (ubuntu)'
+            python: '3.11'
+            toxpython: 'python3.11'
+            python_arch: 'x64'
+            tox_env: 'py311'
+            os: 'ubuntu-latest'
+          - name: 'py312 (ubuntu)'
+            python: '3.12'
+            toxpython: 'python3.12'
+            python_arch: 'x64'
+            tox_env: 'py312'
+            os: 'ubuntu-latest'
+          - name: 'py313 (ubuntu)'
+            python: '3.13'
+            toxpython: 'python3.13'
+            python_arch: 'x64'
+            tox_env: 'py313'
+            os: 'ubuntu-latest'
+          - name: 'py313 (windows)'
+            python: '3.13'
+            toxpython: 'python3.13'
+            python_arch: 'x64'
+            tox_env: 'py313'
+            os: 'windows-latest'
+          - name: 'py313 (macos)'
+            python: '3.13'
+            toxpython: 'python3.13'
+            python_arch: 'arm64'
+            tox_env: 'py313'
+            os: 'macos-latest'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python }}
+        architecture: ${{ matrix.python_arch }}
+    - name: install dependencies
+      run: |
+        python -mpip install --progress-bar=off tox
+        pip --version
+        tox --version
+        pip list --format=freeze
+    # Keep TopR's Overpass response cache between runs. Without it every job downloads all
+    # OSM data again, and when Overpass is slow the job hits timeout-minutes while still
+    # waiting. A new cache is saved each week, starting from the previous one; individual
+    # responses are still re-downloaded after osm_cache_max_age_days (see settings.py).
+    - name: week number for the OSM cache key
+      id: week
+      shell: bash
+      run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+    - name: restore OSM cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.topr_osm_cache
+        key: osm-${{ runner.os }}-${{ steps.week.outputs.week }}
+        restore-keys: osm-${{ runner.os }}-
+    - name: test
+      env:
+        TOXPYTHON: '${{ matrix.toxpython }}'
+      run: >
+        tox -e ${{ matrix.tox_env }} -v
+    # pytest captures TopR's "[OSM cache]" messages, so list the folder to show it was used
+    - name: show OSM cache
+      if: always()
+      shell: bash
+      run: ls -la ~/.topr_osm_cache 2>/dev/null || echo "no OSM cache folder"
+
+# Coverage is still measured on every run: tox passes --cov to pytest, so the
+# per-file report appears in the job log and coverage.xml is written.
+#
+# The upload steps to coveralls.io and codecov.io were removed. They were
+# inherited from DaveFoss/DAVE_core and neither service has TopR-Core/topr
+# registered, so every upload failed with "Couldn't find a repository matching
+# this job" and turned the three Linux jobs red even though the tests passed.
+# To re-enable, register the repo with one of the services, add its token to
+# the repository secrets, and restore the corresponding step.

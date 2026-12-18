@@ -1,0 +1,184 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-scm>=8"]  # license-files (PEP 639); version from git tags
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "topr_core"
+dynamic = ["version"]
+maintainers = [
+    { name = "Yann Komenan", email = "yann.komenan@enersis.ch" }
+]
+description = "TopR is a tool for automatic MV and LV grid model generation"
+readme = "README.rst"
+license-files = ["LICENSE*", "AUTHORS*", "NOTICE"]  # NOTICE: attribution of the bundled datapool
+requires-python = ">=3.11"
+classifiers = [
+    # http://pypi.python.org/pypi?%3Aaction=list_classifiers
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    # Add the specific Python versions supported here, e.g.:
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13"
+]
+dependencies = [
+    "pandas>=2.3",
+    "Shapely>=2.1",
+    "geopandas>=1.1",
+    "matplotlib>=3.10",
+    "geopy>=2.4",
+    "fiona>=1.10",
+    "networkx>=3.5",
+    "numpy",
+    "pyproj",
+    "requests",
+    "deepdiff",
+    "lxml>=6.0",  # pandapower imports its CIM converter, which needs lxml, on import (3.2 lists it only as an extra)
+    "tables>=3.10",  # HDF datapool files, through pandas.read_hdf
+    "tqdm>=4.67",
+    "pandapower>=3.1",
+    "defusedxml>=0.7",
+    "dask_geopandas>=0.5",
+    "scipy>=1.16",
+    "openpyxl>=3.1",  # datapool metadata, through pandas.read_excel
+    "osmnx>=2.0,<3",  # osm_transformer_fetch uses two osmnx internals
+    "scikit-learn>=1.0",
+]
+keywords = [
+    "power system", "distribution grid", "medium voltage", "low voltage", "grid model", "open data"
+]
+
+[project.urls]
+# Documentation, Download and Changelog entries were removed: TopR has no
+# hosted docs site and is not published on PyPI, so they pointed at the
+# upstream DAVE_core resources. Add them back once those exist.
+Source = "https://github.com/TopR-Core/topr"
+Repository = "https://github.com/TopR-Core/topr.git"
+Issues = "https://github.com/TopR-Core/topr/issues"
+Upstream = "https://github.com/DaveFoss/DAVE_core"
+
+[project.optional-dependencies]
+docs = ["sphinx>=5.3.0", "sphinx_rtd_theme>=1.1.1", "sphinx-pyproject"]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = ["pre-commit>=4.3", "topr_core[test]"]
+
+all = ["topr_core[docs,dev]"]
+
+# The version is the git tag (v1.0.0 -> 1.0.0); between tags, 1.0.1.devN+g<commit>
+[tool.setuptools_scm]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = [
+    "topr_core*",
+]
+
+[tool.setuptools.package-data]
+"*" = [
+    "*.p",
+    "*.m",
+    "*.mat",
+    "*.json",
+    "*.jl",
+    "*.csv",
+    "*.parquet",
+    "*.xlsx"
+]
+
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py", "*_test.py", "tests.py"]
+# --pyargs makes the testpath `topr_core` the installed package, so its doctests run as well
+addopts = ["-ra", "--strict-markers", "--doctest-modules", "--doctest-glob=*.rst", "--tb=short", "--pyargs"]
+testpaths = ["topr_core", "tests"]
+markers = [
+  "local: marks a test that runs only locally, not in CI",
+]
+
+[tool.coverage.paths]
+source = ["src", "*/site-packages"]
+
+[tool.coverage.run]
+branch = true
+source = ["topr_core", "tests"]
+parallel = true
+
+[tool.coverage.report]
+show_missing = true
+precision = 2
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "def __str__",
+    "if __name__ == .__main__.:"
+]
+
+[tool.mypy]
+# The lean start: mypy's default mode checks the functions that carry annotations, so annotated
+# code is held to its types and the unannotated DAVE-era code is left as it is. Tighten per
+# module (check_untyped_defs, disallow_untyped_defs) as code gets annotated.
+python_version = "3.11"
+files = ["src/topr_core"]
+# the geo and grid libraries (geopandas, shapely, pandapower, osmnx, ...) ship no complete types
+ignore_missing_imports = true
+
+[tool.ruff]
+# notebooks are analyses kept as they were run, not code under the lint
+extend-exclude = ["*.ipynb"]
+force-exclude = true
+line-length = 100
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.lint]
+ignore = [
+    "PTH118",
+    "RUF001", # ruff-specific rules ambiguous-unicode-character-string
+    "RUF002", # ambiguous-unicode-character-docstring (x is intentional in units)
+    "RUF003", # ambiguous-unicode-character-comment (x is intentional in units)
+    "S101", # flake8-bandit assert
+    "S308", # flake8-bandit suspicious-mark-safe-usage
+    "S603", # flake8-bandit subprocess-without-shell-equals-true
+    "S607", # flake8-bandit start-process-with-partial-path
+    "S501", # flake8-bandit request-with-no-cert-validation
+    "E501", # pycodestyle line-too-long
+    "PLC0415", # import-outside-top-level: the heavy and optional imports are loaded lazily on purpose
+    "RUF046", # int(round(x)): on numpy < 2 round() of a numpy float returns a float, and numpy is not pinned
+]
+select = [
+    "B", # flake8-bugbear
+    "C4", # flake8-comprehensions
+    "DTZ", # flake8-datetimez
+    "E", # pycodestyle errors
+    "EXE", # flake8-executable
+    "F", # pyflakes
+    "I", # isort
+    "INT", # flake8-gettext
+    "PIE", # flake8-pie
+    "PLC", # pylint convention
+    "PLE", # pylint errors
+    "PT", # flake8-pytest-style
+    "PTH", # flake8-use-pathlib
+    "RSE", # flake8-raise
+    "RUF", # ruff-specific rules
+    "S", # flake8-bandit
+    "UP", # pyupgrade
+    "W", # pycodestyle warnings
+]
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+mark-parentheses = false
+
+[tool.ruff.lint.isort]
+forced-separate = ["conftest"]
+force-single-line = true
+
+[tool.ruff.format]
+quote-style = "double"
