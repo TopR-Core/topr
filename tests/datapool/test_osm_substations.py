@@ -82,9 +82,10 @@ def test_substations_are_returned(overpass_answers):
 
 
 def test_an_overloaded_server_is_retried_on_the_next(overpass_answers):
-    # osmnx asks one server once; a single "at capacity" answer used to end the run
-    overload = b"# 502 Gateway Timeout\nThis Overpass API server is currently at capacity."
-    overpass_answers["sequence"] = [(502, overload), (200, {"elements": [TRANSFORMER]})]
+    # osmnx asks one server once; a single "at capacity" answer used to end the run. A 503,
+    # because osmnx retries a 429, 502 or 504 on the same server itself (502 since 2.2)
+    overload = b"# 503 Service Unavailable\nThis Overpass API server is currently at capacity."
+    overpass_answers["sequence"] = [(503, overload), (200, {"elements": [TRANSFORMER]})]
     assert len(fetch_osm_substations(AREA, "EPSG:4326")) == 1
     first, second = overpass_answers["asked"]
     assert first.startswith(dave_settings["osm_overpass_urls"][0])
